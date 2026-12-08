@@ -54,3 +54,39 @@ test('SSE : parsing des messages, commentaires et hello', () => {
 	assert.deepStrictEqual(events, [{event: 'updateValue', data: {id: 'A', aid: 1, iid: 10, value: 1}}]);
 	assert.strictEqual(c.lastEventId, '2');
 });
+
+test('démon : clé API en Bearer, 127.0.0.1, message clair si refusée', async () => {
+	const http = require('node:http');
+	const seen = [];
+	let refuse = false;
+	const server = http.createServer((req, res) => {
+		seen.push({url: req.url, auth: req.headers.authorization});
+		if (req.url === '/core/api/jeeApi.php') {
+			let body = '';
+			req.on('data', (d) => {
+				body += d;
+			});
+			req.on('end', () => {
+				const rpc = JSON.parse(body);
+				res.end(JSON.stringify({jsonrpc: '2.0', id: rpc.id, result: {apiVersion: 1, daemonState: 'ok', port: server.address().port, basePath: '/api/v1'}}));
+			});
+			return;
+		}
+		res.statusCode = refuse ? 401 : 200;
+		res.end(JSON.stringify(refuse ? {result: 'ko', msg: 'Unauthorized'} : {result: 'ok'}));
+	});
+	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+	try {
+		// Jeedom joint par son adresse interne : le démon, lui, est appelé sur 127.0.0.1
+		const c = new DaemonClient({jeedomUrl: 'http://localhost:' + server.address().port, apikey: 'cle123', log: silentLog});
+		assert.strictEqual(await c.discover(), 'http://127.0.0.1:' + server.address().port + '/api/v1');
+		assert.deepStrictEqual(await c.request('GET', '/info'), {result: 'ok'});
+		assert.strictEqual(seen.at(-1).auth, 'Bearer cle123');
+		assert.strictEqual(seen.at(-1).url, '/api/v1/info');
+		assert.strictEqual(seen[0].auth, undefined); // la clé de getExternalApi reste dans le corps JSON-RPC
+		refuse = true;
+		await assert.rejects(c.request('GET', '/info'), (e) => e.httpStatus === 401 && /refuse la clé API/.test(e.message));
+	} finally {
+		server.close();
+	}
+});
