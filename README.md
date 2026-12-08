@@ -33,7 +33,7 @@ La configuration est générée par le plugin Jeedom **homebridge** quand on coc
 | Clé | Rôle |
 |---|---|
 | `hkId` | identifiant HomeKit de l'appareil dans hkControl (clé de `pairings.json`) |
-| `jeedomUrl`, `apikey` | pour trouver le démon via Jeedom |
+| `jeedomUrl`, `apikey` | pour trouver le démon via Jeedom ; la clé est aussi envoyée au démon (`Authorization: Bearer`), qui la refuse sinon. Le démon n'écoute que sur 127.0.0.1 : Homebridge doit tourner sur la même machine que Jeedom |
 | `daemonUrl` | (tests) URL directe de l'API, ex. `http://127.0.0.1:55666/api/v1`, à la place de `jeedomUrl`/`apikey` |
 
 Pas d'entrée `HkControl` dans la config = le plugin est installé mais ne fait rien.
