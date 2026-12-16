@@ -90,3 +90,43 @@ test('démon : clé API en Bearer, 127.0.0.1, message clair si refusée', async 
 		server.close();
 	}
 });
+
+test('lectures Maison sans événements : réponse immédiate, lecture groupée, une par minute', async () => {
+	const {HkControlPlatform} = require('../lib/platform');
+	const calls = [];
+	const p = Object.create(HkControlPlatform.prototype);
+	Object.assign(p, {
+		online: true,
+hkId: 'AA:BB',
+bindings: new Map(),
+readQueue: [],
+readTimer: null,
+		out: {debug() {}, state() {}},
+		hap: {HapStatusError: class extends Error {}, HAPStatus: {SERVICE_COMMUNICATION_FAILURE: -70402}},
+		client: {readCharacteristics: async (id, keys) => {
+			calls.push(keys);
+			await new Promise((r) => setTimeout(r, 100)); // accessoire lent
+			return keys.map((k) => ({aid: Number(k.split('.')[0]), iid: Number(k.split('.')[1]), value: 7}));
+		}},
+	});
+	const mk = (iid, value) => {
+		const b = {key: '2.' + iid, label: 'c' + iid, format: 'int', aid: 2, iid, hasEvents: false, readable: true, value, characteristic: {updateValue() {}}};
+		p.bindings.set(b.key, b);
+		return b;
+	};
+	const a = mk(10, 1);
+	const b = mk(11, 2);
+	const c = mk(12, null);
+	const t0 = Date.now();
+	const [va, vb] = await Promise.all([p.handleGet(a), p.handleGet(b)]);
+	assert.ok(Date.now() - t0 < 30, 'valeurs connues rendues sans attendre l\'accessoire');
+	assert.deepStrictEqual([va, vb], [1, 2]);
+	const vc = await p.handleGet(c); // jamais lue : attendue
+	assert.strictEqual(vc, 7);
+	assert.strictEqual(calls.length, 1, 'une seule requête pour les trois');
+	assert.deepStrictEqual(calls[0].sort(), ['2.10', '2.11', '2.12']);
+	assert.strictEqual(a.value, 7, 'valeur relue poussée');
+	await p.handleGet(a); // relue il y a moins d'une minute : pas de nouvelle lecture
+	await new Promise((r) => setTimeout(r, 80));
+	assert.strictEqual(calls.length, 1);
+});
