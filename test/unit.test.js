@@ -157,8 +157,11 @@ test('éclairage adaptatif natif : détection et transitions jamais relayées', 
 	assert.ok(!B.nativeAdaptiveLighting(without('143')), 'sans 143');
 	assert.ok(!B.nativeAdaptiveLighting(without('144')), 'sans 144');
 	assert.ok(!B.nativeAdaptiveLighting(without('CE')), 'sans température de couleur');
+	assert.ok(B.adaptiveLightingCapable(without('143')), 'non native mais compatible');
+	assert.ok(!B.adaptiveLightingCapable(without('8')), 'sans luminosité');
 	const roCt = nativeBulb({characteristics: svc.characteristics.map((c) => (c.type === 'CE' ? {...c, perms: ['pr', 'ev']} : c))});
 	assert.ok(!B.nativeAdaptiveLighting(roCt), 'température en lecture seule');
+	assert.ok(!B.adaptiveLightingCapable(roCt), 'température en lecture seule : pas compatible');
 	assert.ok(!B.nativeAdaptiveLighting({...svc, type: '47'}), 'pas une lampe');
 });
 
@@ -247,11 +250,28 @@ test('éclairage adaptatif : proposé, retiré et remis en direct selon le régl
 	assert.ok(hasTransitions(), 'remis');
 	assert.strictEqual(controllers().length, 1);
 
-	// lampe sans éclairage adaptatif natif : rien
+	// lampe sans éclairage adaptatif natif : seulement si activé dans l'équipement
 	p.accessories.clear();
 	const plain = nativeBulb();
 	plain.characteristics = plain.characteristics.filter((c) => !['143', '144'].includes(c.type));
-	p.syncAccessories({category: 5, name: 'Lampe', accessories: [{aid: 1, services: [plain]}]});
-	assert.ok(T.every((u) => !bulb().characteristics.some((c) => c.UUID === u)));
+	const plainDevice = {category: 5, name: 'Lampe', accessories: [{aid: 1, services: [plain]}]};
+	p.options = {};
+	p.syncAccessories(plainDevice);
+	assert.ok(T.every((u) => !bulb().characteristics.some((c) => c.UUID === u)), 'non native : pas par défaut');
+	assert.strictEqual(controllers().length, 0);
+	p.options = {1: {adaptiveLighting: true}};
+	p.syncAccessories(plainDevice);
+	assert.ok(hasTransitions(), 'non native activée dans l\'équipement');
+	assert.strictEqual(controllers().length, 1);
+	p.options = {1: {}};
+	p.syncAccessories(plainDevice);
+	assert.strictEqual(controllers().length, 0, 'réglage retiré : défaut (non native = non)');
+
+	// lampe sans température de couleur : jamais, même activée
+	p.accessories.clear();
+	const dim = nativeBulb();
+	dim.characteristics = dim.characteristics.filter((c) => c.type !== 'CE');
+	p.options = {1: {adaptiveLighting: true}};
+	p.syncAccessories({category: 5, name: 'Lampe', accessories: [{aid: 1, services: [dim]}]});
 	assert.strictEqual(controllers().length, 0);
 });

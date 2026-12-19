@@ -52,9 +52,12 @@ Les warnings, les erreurs et les grandes étapes (démarrage, ajout ou retrait d
 
 ## Éclairage adaptatif
 
-Une lampe qui gère l'éclairage adaptatif **nativement** (transitions `143` et `144` sur son service Lampe, luminosité et température de couleur modifiables) se voit proposer l'éclairage adaptatif dans Maison. C'est Homebridge qui calcule la courbe (contrôleur `AdaptiveLightingController` de HAP-NodeJS, mode automatique) et écrit la température de couleur sur la lampe, toutes les quelques minutes. Les transitions natives de la lampe ne sont pas relayées. Une lampe sans cette fonction native n'est pas concernée : certaines s'allument quand elles reçoivent une température.
+L'éclairage adaptatif peut être proposé dans Maison pour toute lampe avec **luminosité et température de couleur** modifiables. C'est Homebridge qui calcule la courbe (contrôleur `AdaptiveLightingController` de HAP-NodeJS, mode automatique) et écrit la température de couleur sur la lampe, toutes les quelques minutes, y compris lampe éteinte. Les transitions natives de la lampe (`143`, `144`, `24B`) ne sont pas relayées.
 
-Proposé par défaut. Il reste à l'activer sur la lampe dans Maison. Il se désactive dans l'équipement hkControl (option « Éclairage adaptatif dans Maison »), sans redémarrage : hkControl envoie l'événement `optionsChanged` et le plugin relit les réglages de l'équipement (JSON-RPC `getDeviceOptions`) puis ajoute ou retire le contrôleur.
+- Lampe qui le gère **nativement** (transitions `143` et `144` sur son service Lampe) : proposé par défaut. Elle est faite pour changer de température sans s'allumer.
+- Autre lampe : seulement si l'option est cochée dans l'équipement hkControl. Une lampe qui ne supporte pas qu'on change sa température sans l'allumer risque de s'allumer d'elle-même.
+
+Il reste à l'activer sur la lampe dans Maison. L'option « Éclairage adaptatif » de l'équipement hkControl s'applique sans redémarrage : hkControl envoie l'événement `optionsChanged` et le plugin relit les réglages (JSON-RPC `getDeviceOptions`), puis ajoute ou retire le contrôleur.
 
 ## Limites actuelles
 
@@ -66,7 +69,7 @@ Les services et caractéristiques suivants ne sont pas relayés (journalisés en
 ## Prérequis
 
 - Node.js ≥ 22, Homebridge 2.x
-- plugin Jeedom hkControl avec l'API v1 du démon (`/api/v1`) et `getExternalApi` (`getDeviceOptions` pour régler l'éclairage adaptatif : sans elle, il est proposé)
+- plugin Jeedom hkControl avec l'API v1 du démon (`/api/v1`) et `getExternalApi` (`getDeviceOptions` pour régler l'éclairage adaptatif : sans elle, il n'est proposé qu'aux lampes natives)
 
 ## Développement
 
