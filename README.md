@@ -50,17 +50,26 @@ Le plugin écrit dans le log Jeedom **`hkControl_homebridge`**, au niveau de log
 
 Les warnings, les erreurs et les grandes étapes (démarrage, ajout ou retrait d'accessoire) restent aussi dans le log Homebridge (`homebridge_daemon`).
 
+## Éclairage adaptatif
+
+L'éclairage adaptatif peut être proposé dans Maison pour toute lampe avec **luminosité et température de couleur** modifiables. C'est Homebridge qui calcule la courbe (contrôleur `AdaptiveLightingController` de HAP-NodeJS, mode automatique) et écrit la température de couleur sur la lampe, toutes les quelques minutes, y compris lampe éteinte. Les transitions natives de la lampe (`143`, `144`, `24B`) ne sont pas relayées.
+
+- Lampe qui le gère **nativement** (transitions `143` et `144` sur son service Lampe) : proposé par défaut. Elle est faite pour changer de température sans s'allumer.
+- Autre lampe : seulement si l'option est cochée dans l'équipement hkControl. Une lampe qui ne supporte pas qu'on change sa température sans l'allumer risque de s'allumer d'elle-même.
+
+Il reste à l'activer sur la lampe dans Maison. L'option « Éclairage adaptatif » de l'équipement hkControl s'applique sans redémarrage : hkControl envoie l'événement `optionsChanged` et le plugin relit les réglages (JSON-RPC `getDeviceOptions`), puis ajoute ou retire le contrôleur.
+
 ## Limites actuelles
 
 Les services et caractéristiques suivants ne sont pas relayés (journalisés en debug) :
 - caméras et flux (RTP, HKSV), Siri, DataStream, transports ;
-- caractéristiques à écriture-réponse (`wr`) et écritures TLV8/data (dont Adaptive Lighting) ;
+- caractéristiques à écriture-réponse (`wr`) et écritures TLV8/data (les transitions de l'éclairage adaptatif sont gérées par Homebridge, voir plus haut) ;
 - service Protocol Information (fourni par Homebridge).
 
 ## Prérequis
 
 - Node.js ≥ 22, Homebridge 2.x
-- plugin Jeedom hkControl avec l'API v1 du démon (`/api/v1`) et `getExternalApi`
+- plugin Jeedom hkControl avec l'API v1 du démon (`/api/v1`) et `getExternalApi` (`getDeviceOptions` pour régler l'éclairage adaptatif : sans elle, il n'est proposé qu'aux lampes natives)
 
 ## Développement
 
